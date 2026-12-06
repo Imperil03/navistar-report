@@ -27,6 +27,9 @@
     if (M.safeImageHref(href)) {
       return `<button type="button" class="image-resource" data-image-src="${esc(href)}" data-image-preview="${label}" aria-haspopup="dialog">${label}</button>`;
     }
+    if (href.startsWith('evidence/') && /\.xlsx$/i.test(href)) {
+      return `<a href="${esc(href)}" download>${label}</a>`;
+    }
     return `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${label}${icon('external')}</a>`;
   }
   function readRoute() {
@@ -63,11 +66,19 @@
       top3:{before:counts.before.top3,after:counts.after.top3},
       top10:{before:counts.before.top10,after:counts.after.top10}};
   }
+  function isFirstMeasurement() {
+    return view?.pending && !!view.start && !view.before;
+  }
   function kpiHTML(engine, top) {
     if (report.archive) {
       const metric = report.archive.kpis[engine]['top' + top];
       const before = metric.before.replace(/^Было:\s*/i,'').trim(), after = metric.after.replace(/^Стало:\s*/i,'').trim();
       return `<div class="engine-kpi-metric"><h4>Топ-${top}</h4><div class="kpi-values"><div><span class="kpi-period">Было</span><span class="number before">${esc(before)}</span></div>${icon('arrow','kpi-arrow')}<div><span class="kpi-period">Стало</span><span class="number neutral">${esc(after)}</span></div></div><p class="kpi-count archive-change">${esc(metric.change)}</p></div>`;
+    }
+    if (isFirstMeasurement()) {
+      const counts = view.snapshotCounts[engine].start;
+      if (!counts.measured) return `<div class="engine-kpi-metric"><h4>Топ-${top}</h4><p class="no-metric">Нет данных</p></div>`;
+      return `<div class="engine-kpi-metric"><h4>Топ-${top}</h4><div class="kpi-values"><span class="number neutral">${number(counts['top' + top])}</span></div><p class="kpi-count">из ${number(counts.measured)} запросов</p></div>`;
     }
     const stats = rankEngineStats(engine);
     const metric = stats['top' + top], total = stats.total;
@@ -219,7 +230,9 @@
     if(!report.rankings?.cohorts?.length||!view||view.pending)return '';
     return `<section class="rank-scope surface" aria-label="Выборка запросов"><div class="scope-options" role="group" aria-label="Выборка запросов"><button type="button" data-rank-scope="all" aria-pressed="${state.cohort==='all'}">Все запросы</button>${report.rankings.cohorts.map(c=>`<button type="button" data-rank-scope="${esc(c.id)}" aria-pressed="${state.cohort===c.id}">${esc(c.label)}</button>`).join('')}</div></section>`;
   }
-  function rankCell(value, archive = false) {
+  function rankCell(value, archive = false, initialDepth = null) {
+    if (initialDepth && value === null) return `<span class="rank-value rank-other rank-placeholder" title="Сайт за пределами топ-${initialDepth}">&gt;${initialDepth}</span>`;
+    if (initialDepth && value === undefined) return '<span class="rank-value rank-other rank-placeholder" title="Замер отсутствует">—</span>';
     if (value === undefined || value === null || value === '' || value === '—' || value === '--') return '<span class="rank-value rank-other rank-placeholder" title="101 — условное значение: нет данных или вне проверки">101</span>';
     const numeric = Number(value), band = numeric > 0 && numeric <= 3 ? 'top3' : numeric <= 10 && numeric > 0 ? 'top10' : numeric <= 30 && numeric > 0 ? 'top30' : 'other';
     return `<span class="rank-value rank-${band}">${archive ? esc(value) : number(value)}</span>`;
@@ -235,8 +248,9 @@
     if (!report.archive && !view) return '';
     const archive=report.archive,rows=archive?archive.rows:view.rows;
     const directions=[...new Set(rows.map(r=>r.direction).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
+    const roles=isFirstMeasurement()?['start']:['start','before','after'];
     positionColumns=Object.fromEntries(M.ENGINES.map(engine=>[engine,archive?archive.dates[engine].map((d,i,dates)=>({...d,key:i,role:i===dates.length-1?'after':i===0?'start':'before'})):
-      ['start','before','after'].map(role=>{const snapshot=report.rankings[role];return {key:role,role,date:snapshot?.date||null,lookup:new Map((snapshot?.rows||[]).map(row=>[row.id,row]))};})]));
+      roles.map(role=>{const snapshot=report.rankings[role];return {key:role,role,date:snapshot?.date||null,lookup:new Map((snapshot?.rows||[]).map(row=>[row.id,row]))};})]));
     const counts=Object.fromEntries(M.ENGINES.map(e=>[e,positionColumns[e].length]));
     const heading=engine=>positionColumns[engine].map((column,i)=>`<th id="rank-${engine}-${column.key}" scope="col" class="engine-${engine} period-${column.role} ${i===0?'engine-start':''} ${column.role==='after'?'current':''}"><time datetime="${column.date||''}" aria-label="${dateLabel(column.date)}">${column.date?dateLabel(column.date).replace(/(\d{2}\.\d{2}\.)(\d{4})/,'$1<wbr>$2'):'—'}</time><span class="rank-visibility" data-rank-visibility-engine="${engine}" data-rank-visibility-key="${column.key}"><span class="rank-visibility-range" aria-hidden="true">1–10</span><strong class="rank-visibility-value">—</strong></span></th>`).join('');
     const columns=M.ENGINES.map(engine=>positionColumns[engine].map(()=>`<col class="rank-col engine-${engine}">`).join('')).join('');
@@ -261,13 +275,14 @@
     }
     const presentation = report.rankings?.presentation;
     const conditionalRank = presentation?.kpiSummary === 'current_queries' ? presentation.missingRank : undefined;
+    const initialEngines = isFirstMeasurement() ? view.start.engines : null;
     $('query-rows').innerHTML=visible.map((row,rowIndex)=>`<tr><th id="query-${rowIndex}" scope="row" class="query-name">${esc(row.query)}</th>${M.ENGINES.map(engine=>positionColumns[engine].map((column,i)=>{
       const original=column.lookup?.get(row.id);
       const value=archive?row[engine][column.key]:original?.[engine];
       const beforeColumn=positionColumns[engine].find(c=>c.role==='before');
       const prior=beforeColumn?.lookup?.get(row.id);
       const comparisonRank = beforeColumn?.date ? conditionalRank : undefined;
-      return `<td headers="query-${rowIndex} engine-${engine} rank-${engine}-${column.key}" class="engine-${engine} period-${column.role} ${i===0?'engine-start':''} ${column.role==='after'?'current':''}">${!archive&&column.role==='after'?currentRankCell(value,prior?.[engine],comparisonRank):rankCell(value,!!archive)}</td>`;
+      return `<td headers="query-${rowIndex} engine-${engine} rank-${engine}-${column.key}" class="engine-${engine} period-${column.role} ${i===0?'engine-start':''} ${column.role==='after'?'current':''}">${!archive&&column.role==='after'?currentRankCell(value,prior?.[engine],comparisonRank):rankCell(value,!!archive,initialEngines?.[engine]?.depth)}</td>`;
     }).join('')).join('')}</tr>`).join('');
     $('positions-wrap').hidden=filtered.length===0;$('query-empty').hidden=filtered.length!==0;
     $('query-count').textContent=`Показано: ${visible.length} из ${filtered.length}`;$('show-more').hidden=state.limit>=filtered.length;
@@ -281,7 +296,7 @@
     if (report.archive || (view && !view.pending)) {
       return heading + trafficHTML() + scopeHTML() + engineKpisHTML() + (summary ? '' : rankCharts()) + queryTableHTML();
     }
-    return heading + trafficHTML() + (view ? queryTableHTML() : pendingHTML('results'));
+    return heading + trafficHTML() + (isFirstMeasurement() ? engineKpisHTML() : '') + (view ? queryTableHTML() : pendingHTML('results'));
   }
   function worksHTML() {
     if (!report.works.length) return pendingHTML('works');
