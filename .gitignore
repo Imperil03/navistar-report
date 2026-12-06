@@ -1,0 +1,7 @@
+/public/
+/sources/
+/.qa/
+/.local/
+/node_modules/
+.env
+.env.*

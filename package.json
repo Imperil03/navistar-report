@@ -1,0 +1,11 @@
+{
+  "name": "navistar-report",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test",
+    "start": "node scripts/serve.mjs",
+    "month": "node scripts/month.mjs"
+  }
+}
