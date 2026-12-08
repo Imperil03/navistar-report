@@ -77,11 +77,14 @@ export async function build(input, output = path.join(root,'public')) {
       ...(work.retainedEvidence || []).map(url => ({url}))
     ])
   ]);
-  for (const item of links) if (item.url?.startsWith('evidence/')) {
-      const source = await fs.realpath(path.resolve(root,item.url));
-      const evidenceRoot = await fs.realpath(path.join(root,'evidence'));
-      if (!source.toLowerCase().startsWith((evidenceRoot + path.sep).toLowerCase()) || !/\.(pdf|csv|xlsx|zip|xml|txt|png|jpe?g|webp)$/i.test(source)) throw new Error('Подтверждение должно быть разрешённым файлом внутри evidence.');
-      files.set(item.url,await fs.readFile(source));
+  const evidencePaths = new Set(links.map(item => item.url).filter(url => url?.startsWith('evidence/')));
+  if (evidencePaths.size) {
+    const evidenceRoot = (await fs.realpath(path.join(root,'evidence')) + path.sep).toLowerCase();
+    for (const relative of evidencePaths) {
+      const source = await fs.realpath(path.resolve(root,relative));
+      if (!source.toLowerCase().startsWith(evidenceRoot) || !/\.(pdf|csv|xlsx|zip|xml|txt|png|jpe?g|webp)$/i.test(source)) throw new Error('Подтверждение должно быть разрешённым файлом внутри evidence.');
+      files.set(relative,await fs.readFile(source));
+    }
   }
   for (const [name,body] of files) if (/\.(html|css|js|json|txt|csv|xml)$/.test(name)) checkClientText(body.toString('utf8'));
   await fs.mkdir(output,{recursive:true});

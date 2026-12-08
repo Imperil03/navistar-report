@@ -341,7 +341,7 @@
       currentDetail = null; return;
     }
     if (key === currentDetail && dialog.open) return;
-    dialog.dataset.reportView = 'works'; $('detail-title').textContent = work.title; $('detail-meta').hidden = true;
+    dialog.dataset.reportView = 'works'; $('detail-title').textContent = work.title;
     const sections = (work.sections || []).map(sectionHTML).join('');
     const result = detailParagraphsHTML(work.result) + (work.resultBullets?.length ? `<ul class="result-bullets">${work.resultBullets.map(b => `<li>${strongHTML(b)}</li>`).join('')}</ul>` : '');
     $('detail-body').innerHTML = `<section class="actual-result">${result ? `<h3>${esc(work.resultTitle || 'Что сделали')}</h3>${result}` : ''}${sections}${(work.evidence || []).map(evidenceHTML).join('')}</section>`;
