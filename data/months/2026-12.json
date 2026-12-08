@@ -863,7 +863,7 @@
       "sections": [
         {
           "title": "Категории и фильтры",
-          "text": "Внутренние ссылки ведут на постоянные адреса категорий. Эти же адреса указаны как основные для поисковых систем. В каталоге сохранены поиск, сортировка и фильтры."
+          "text": "Новые читаемые адреса получили четыре категории. Три действующие категории включены в XML-карту сайта, а категория настенных панно доступна по прямому адресу и закрыта от индексации, пока в ней нет конструкций. У карточек и других разделов с уже читаемыми адресами сохранили основные пути и настроили переходы с устаревших вариантов. В каталоге по-прежнему работают поиск, сортировка и фильтры."
         },
         {
           "title": "Переходы со старых адресов",
@@ -876,24 +876,19 @@
       ],
       "evidence": [
         {
-          "type": "link",
-          "label": "Билборды",
-          "url": "https://navistar.su/address-program/billboards"
-        },
-        {
-          "type": "link",
-          "label": "Цифровые экраны",
-          "url": "https://navistar.su/address-program/digital-screens"
-        },
-        {
-          "type": "link",
-          "label": "Ситиформаты",
-          "url": "https://navistar.su/address-program/city-formats"
-        },
-        {
-          "type": "link",
-          "label": "XML-карта сайта",
-          "url": "https://navistar.su/sitemap.xml"
+          "type": "table",
+          "label": "Как изменились адреса",
+          "text": "Все пути относятся к сайту navistar.su. Каждый старый адрес в примерах ведёт на основной через 301.",
+          "columns": ["Страница", "Было", "Стало"],
+          "rows": [
+            ["Билборды", "/address-program?typeOne=billboard", "/address-program/billboards"],
+            ["Цифровые экраны", "/address-program?typeThree=videoScreen", "/address-program/digital-screens"],
+            ["Ситиформаты", "/address-program?typeToo=cityFormat", "/address-program/city-formats"],
+            ["Настенные панно", "/address-program?typeFour=wallPanel", "/address-program/wall-panels"],
+            ["Сторона билборда № 1", "/address-program/1-1/a-side?typeOne=billboard", "/address-program/1-1/a-side"],
+            ["Реклама в лифтах", "/lifty", "/indoor"],
+            ["Контакты", "/contacts/", "/contacts"]
+          ]
         }
       ]
     }
