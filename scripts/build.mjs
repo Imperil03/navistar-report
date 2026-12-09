@@ -36,7 +36,7 @@ export function publicData(input) {
         ...(report.rankings.reference && report.rankings.presentation?.comparison !== 'previous_month' ? {reference:snapshot(report.rankings.reference)} : {}),
         ...(report.rankings.kpiBaseline ? {kpiBaseline:snapshot(report.rankings.kpiBaseline)} : {}),
         ...(report.rankings.cohorts ? {cohorts:report.rankings.cohorts.map(c => ({...pick(c,['id','label']),queryIds:[...c.queryIds]}))} : {})} : null,
-      works:report.works.map(work => ({...pick(work,['id','title','summary','why','result','resultTitle','resultBullets']),
+      works:report.works.map(work => ({...pick(work,['id','aliases','title','summary','why','result','resultTitle','resultBullets']),
         sections:(work.sections || []).map(s => ({...pick(s,['title','text','ordered','note','afterText','afterLinks']),
           ...(s.bullets ? {bullets:s.bullets.map(item => typeof item === 'string' ? item : link(item))} : {}),
           ...(s.table ? {table:pick(s.table,['columns','rows','label'])} : {}),links:(s.links || []).map(link)})),

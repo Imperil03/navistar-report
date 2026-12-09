@@ -45,7 +45,12 @@
   function navigate(changes, {replace = false, focusTab = false} = {}) {
     if (changes.month && changes.month !== state.month) { state.filters = {search:'',direction:'',trend:'all'}; state.limit = 25; state.cohort = 'all'; }
     Object.assign(state, changes);
-    if (state.detail && (state.tab !== 'works' || !M.getReport(data,state.month)?.works.some(w => w.id === state.detail))) state.detail = null;
+    if (state.detail) {
+      const work = state.tab === 'works' && M.getReport(data,state.month)?.works.find(
+        item => item.id === state.detail || item.aliases?.includes(state.detail)
+      );
+      state.detail = work?.id || null;
+    }
     try { history[replace ? 'replaceState' : 'pushState'](null,'',routeURL()); } catch (_) {}
     render(); if (focusTab) $('tab-' + state.tab).focus({preventScroll:true});
   }

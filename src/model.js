@@ -334,12 +334,14 @@
         }
       }
       check(Array.isArray(report.works), `${label}: отсутствует список работ.`);
-      check(new Set((report.works || []).map(w => w.id)).size === report.works?.length, `${label}: повторные работы.`);
+      const workIds = (report.works || []).flatMap(w => [w.id, ...(Array.isArray(w.aliases) ? w.aliases : [])]);
+      check(new Set(workIds).size === workIds.length, `${label}: повторные идентификаторы работ.`);
       for (const work of report.works || []) {
         const hasLinks = Array.isArray(work.sections) && work.sections.some(section => Array.isArray(section?.links) && section.links.length > 0);
         check(['id','title','summary'].every(k => typeof work[k] === 'string' && work[k].trim())
           && typeof work.result === 'string' && (work.result.trim() || hasLinks), `${label}: неполная работа.`);
         check(work.why === null || typeof work.why === 'string', `${label}: неверное пояснение работы.`);
+        if (own(work,'aliases')) check(Array.isArray(work.aliases) && work.aliases.every(alias => typeof alias === 'string' && alias.trim()), `${label}: неверные прежние идентификаторы работы.`);
         if (own(work,'resultTitle')) check(typeof work.resultTitle === 'string' && work.resultTitle.trim(), `${label}: неверный заголовок результата.`);
         if (own(work,'retainedEvidence')) check(Array.isArray(work.retainedEvidence) && work.retainedEvidence.every(url => typeof url === 'string' && url.startsWith('evidence/') && safeHref(url) === url), `${label}: неверный путь сохранённого подтверждения.`);
         for (const section of work.sections || []) {
