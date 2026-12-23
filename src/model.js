@@ -206,12 +206,13 @@
     }
     return {start,before,after,reference:rankings.reference || null,presentation:rankings.presentation || null,history,scope,rows,snapshotCounts:snapshotCounts(rows),stats,comparisons,metaMatch:ENGINES.every(e => matches[e]),pending:false,notes:rankings.notes||[]};
   }
-  function filterRows(rows, {search = '', direction = '', trend = 'all'} = {}) {
+  function filterRows(rows, {search = '', direction = '', trend = 'all', engine = null} = {}) {
     const term = normalize(search).replaceAll('ё', 'е');
+    const engines = engine ? [engine] : ENGINES;
     return rows.filter(row => {
       if (term && !normalize(row.query).replaceAll('ё','е').includes(term)) return false;
       if (direction && row.direction !== direction) return false;
-      const kinds = ENGINES.map(e => row[e]?.change?.kind || 'no_data');
+      const kinds = engines.map(e => row[e]?.change?.kind || 'no_data');
       if (trend === 'up') return kinds.some(k => ['up','appeared'].includes(k));
       if (trend === 'down') return kinds.some(k => ['down','lost'].includes(k));
       if (trend === 'same') return kinds.includes('same') && kinds.every(k => ['same','no_data'].includes(k));

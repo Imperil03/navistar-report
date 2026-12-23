@@ -1,10 +1,7 @@
-.results-heading{padding:40px 0 28px}
-.results-heading h2{font-size:32px;line-height:1.4}
-.results-heading p{font-size:var(--intro-size);line-height:1.85;max-width:75ch;margin-top:20px}
-.results-heading .results-intro{width:80%;max-width:1000px;margin-top:24px}
-.results-heading .results-intro p{max-width:none;font-size:17px;line-height:1.75;margin-top:16px;color:var(--ink)}
-.results-heading .results-intro p:first-child{margin-top:0}
-.results-heading .results-intro strong{font-weight:600}
+#panel-results{padding-top:20px}
+.results-intro{max-width:1000px;margin:0 2px 20px;font-size:16px;line-height:1.65}
+.results-intro p+p{margin-top:8px}
+.results-intro strong{font-weight:600}
 .engine-kpi-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin-bottom:40px;--searcher-yandex:#bd2f1b;--searcher-google:#1b5fbc}
 .engine-kpi-card{padding:32px 36px;min-width:0}
 .engine-kpi-card .searcher-name{font-size:26px;line-height:1.4;font-weight:600;margin-bottom:28px}
@@ -101,8 +98,8 @@
 @media(max-width:900px){.engine-kpi-grid{gap:24px}.engine-kpi-card{padding:28px}.engine-kpi-metrics{gap:20px}.engine-kpi-metric+.engine-kpi-metric{padding-left:20px}.competitors-card{padding:28px}.competitors-table thead th:first-child{width:34%}.competitors-table th,.competitors-table td{padding:18px 10px}.comparison-value{font-size:24px}}
 @media(max-width:760px){.engine-kpi-grid{grid-template-columns:1fr}}
 @media(max-width:600px){
-  .results-heading{padding:32px 0 24px}
-  .results-heading h2{font-size:28px}
+  #panel-results{padding-top:14px}
+  .results-intro{margin-bottom:16px;font-size:15px;line-height:1.55}
   .engine-kpi-grid{margin-bottom:32px}
   .engine-kpi-card{padding:28px 24px}
   .engine-kpi-card .searcher-name{font-size:24px;margin-bottom:24px}
@@ -123,8 +120,6 @@
   .comparison-yandex .comparison-label{color:#bd2f1b}
   .comparison-google .comparison-label{color:#1b5fbc}
   .competitors-table .comparison-google{border-top:1px solid var(--line);padding-top:18px}
-  .mobile-engine button[data-engine=yandex][aria-pressed=true]{color:#bd2f1b;background:#fff6f3;border-color:#d9a99c}
-  .mobile-engine button[data-engine=google][aria-pressed=true]{color:#1b5fbc;background:#f3f7ff;border-color:#a7c1e6}
   .competitor-filter{min-width:0}
   .positions-table.initial-positions .query-col{width:68%}
   .positions-table.initial-positions .rank-col{width:32%}
@@ -140,8 +135,6 @@
 .queries-card .snapshot-positions thead th time{margin-top:0}
 @media(max-width:900px){.rank-scope .scope-options{margin-top:0}}
 @media(max-width:600px){
-  .results-heading .results-intro{width:100%;max-width:none;margin-top:20px}
-  .results-heading .results-intro p{font-size:16px;line-height:1.75}
   .queries-card .snapshot-positions thead th time{font-size:12px;line-height:1.45;white-space:normal}
   .rank-scope{padding:22px 24px}
   .rank-scope .scope-options{width:100%;margin-top:0}
@@ -284,7 +277,8 @@
   .traffic-total-only .traffic-chart-scroll{--plot-height:168px;grid-template-columns:25px minmax(0,1fr);gap:4px}
   .traffic-total-only .traffic-axis-label{font-size:10px}
   .traffic-value-label{font-size:10px}
-  .engine-kpi-grid--dated .engine-kpi-card{padding:16px}
+  .engine-kpi-grid--dated{gap:12px;margin-bottom:16px}
+  .engine-kpi-grid--dated .engine-kpi-card{padding:14px 16px}
   .engine-kpi-grid--dated .engine-kpi-metrics{gap:12px}
   .engine-kpi-grid--dated .engine-kpi-metric+.engine-kpi-metric{padding-left:12px}
   .kpi-values--dated{column-gap:8px}

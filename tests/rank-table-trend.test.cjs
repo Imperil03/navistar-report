@@ -2,6 +2,21 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const M=require('../src/model.js');
 
+test('A single visible engine filters trends independently of the other engine',()=>{
+  const change = kind => ({change:{kind}});
+  const rows = [
+    {query:'Билборды Сургут',direction:'Щиты',yandex:change('up'),google:change('down')},
+    {query:'Реклама на щитах',direction:'Щиты',yandex:change('lost'),google:change('appeared')},
+    {query:'Реклама в лифтах',direction:'Лифты',yandex:change('outside'),google:change('same')}
+  ];
+  assert.deepEqual(M.filterRows(rows,{engine:'yandex',trend:'down'}),[rows[1]]);
+  assert.deepEqual(M.filterRows(rows,{engine:'google',trend:'down'}),[rows[0]]);
+  assert.deepEqual(M.filterRows(rows,{engine:'google',trend:'same'}),[rows[2]]);
+  assert.deepEqual(M.filterRows(rows,{engine:'yandex',trend:'up',search:'Сургут',direction:'Щиты'}),[rows[0]]);
+  assert.deepEqual(M.filterRows(rows,{engine:'google',trend:'up',search:'Сургут'}),[]);
+  assert.deepEqual(M.filterRows(rows,{trend:'down'}),[rows[0],rows[1]]);
+});
+
 test('The first comparison uses the original measurement and accounts for deeper checks',()=>{
   const snapshot = (date,depth,positions) => ({
     date,region:'Сургут',device:'Смартфоны',sourceKey:'topvisor:test',
