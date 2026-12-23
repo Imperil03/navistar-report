@@ -312,7 +312,7 @@
             (split ? p.total === p.yandex + p.google + p.other : channels.every(k => !own(p,k)));
           check(validDate(t.coverage?.from) && validDate(t.coverage?.to) && t.coverage.from <= t.coverage.to,`${label}: неверный период трафика.`);
           check(typeof t.attribution === 'string' && t.attribution.trim(),`${label}: отсутствует атрибуция трафика.`);
-          check(typeof t.csv === 'string' && t.csv.startsWith('evidence/') && /\.csv$/.test(t.csv) && safeHref(t.csv) === t.csv,`${label}: неверное приложение трафика.`);
+          if (own(t,'csv')) check(typeof t.csv === 'string' && t.csv.startsWith('evidence/') && /\.csv$/.test(t.csv) && safeHref(t.csv) === t.csv,`${label}: неверное приложение трафика.`);
           check(validPeriod(before) && validPeriod(after),`${label}: неверные итоги сравнения трафика.`);
           if (validPeriod(before) && validPeriod(after)) {
             check(day(before.to) + 1 === day(after.from) && day(before.to) - day(before.from) === day(after.to) - day(after.from),`${label}: периоды трафика должны быть последовательными и одинаковой длины.`);

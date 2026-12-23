@@ -190,7 +190,8 @@
     const names = {total:'Весь поиск',google:'Google'};
     const point = (week,i,value,key,label) => {
       const title = `${esc(label)} · ${trafficPeriod(week)} · ${visitsLabel(value)}`;
-      return `<circle class="traffic-point point-${key}" cx="${axisX(x(i))}" cy="${axisY(y(value))}" r="${split || grouped ? 5 : 3}" tabindex="0" role="img" data-traffic-point="${esc(trafficPointText(week))}" aria-label="${title}"><title>${title}</title></circle>`;
+      const readout = split ? ` data-traffic-point="${esc(trafficPointText(week))}"` : '';
+      return `<circle class="traffic-point point-${key}" cx="${axisX(x(i))}" cy="${axisY(y(value))}" r="${split || grouped ? 5 : 3}" tabindex="0" role="img"${readout} aria-label="${title}"><title>${title}</title></circle>`;
     };
     const keys = split ? ['total','google'] : ['total'];
     const lines = keys.map(key => {
@@ -234,7 +235,7 @@
       <button type="button" data-traffic-group="four-weeks" aria-pressed="${grouped}">По 4 недели</button>
       <button type="button" data-traffic-group="week" aria-pressed="${!grouped}">По неделям</button>
     </div>` : legend;
-    const readout = split || canGroup ? `<p class="traffic-point-readout" id="traffic-point-readout" aria-live="polite">${esc(trafficPointText(weeks.at(-1)))}</p>` : '';
+    const readout = split ? `<p class="traffic-point-readout" id="traffic-point-readout" aria-live="polite">${esc(trafficPointText(weeks.at(-1)))}</p>` : '';
     const title = grouped ? 'Визиты за четыре недели' : 'Визиты из поиска по неделям';
     return `<figure class="traffic-weekly-figure"><figcaption>${title}</figcaption>${controls}<div class="traffic-chart-scroll" role="region" tabindex="0" aria-label="${title}">${yAxis}<svg class="traffic-weekly-chart"${split?` viewBox="${viewBox}"`:''} role="group" aria-label="${title}">${grid}${split?yLabels:''}${lines}${projection}${labels}${values}</svg></div>${readout}</figure>`;
   }
@@ -249,7 +250,7 @@
     const csv = M.safeHref(traffic.csv) ? `<p class="traffic-csv">${linkHTML({url:traffic.csv,label:'Скачать данные о поисковом трафике (CSV)'})}</p>` : '';
     const dates = `${trafficPeriod(baseline || before)} и ${trafficPeriod(after)}`;
     const source = traffic.sourceLabel ? ` · ${esc(traffic.sourceLabel)}` : '';
-    return `<section class="traffic-card traffic-report${split?'':' traffic-total-only'} surface" aria-labelledby="traffic-heading"><div class="traffic-report-heading"><h3 id="traffic-heading">Поисковый трафик</h3><p>${dates}${source}</p></div><div class="traffic-metric-grid">${main}${second}</div>${trafficChart(traffic,split)}${csv}</section>`;
+    return `<section class="traffic-card traffic-report${split?'':' traffic-total-only'} surface" aria-labelledby="traffic-heading"><div class="traffic-report-heading"><h3 id="traffic-heading">Поисковый трафик</h3>${split ? `<p>${dates}${source}</p>` : ''}</div><div class="traffic-metric-grid">${main}${second}</div>${trafficChart(traffic,split)}${csv}</section>`;
   }
   function scopeHTML() {
     if(!report.rankings?.cohorts?.length||!view||view.pending)return '';
