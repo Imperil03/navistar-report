@@ -8,6 +8,7 @@
   const strongHTML = value => esc(value).replace(/\*\*([^*\r\n]+)\*\*/g, '<strong>$1</strong>');
   const detailParagraphsHTML = value => String(value ?? '').split(/\r?\n\s*\r?\n/).filter(p => p.trim()).map(p => `<p>${strongHTML(p)}</p>`).join('');
   const number = value => new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1}).format(value);
+  const pluralRules = new Intl.PluralRules('ru-RU');
   const dateLabel = value => value ? new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(value + 'T12:00:00Z')) : '';
   const icon = (name, cls = '') => `<svg class="${cls}" width="20" height="20" aria-hidden="true" viewBox="0 0 24 24">${{
     arrow:'<path d="M5 12h14m-5-5 5 5-5 5"/>', chevron:'<path d="m9 5 7 7-7 7"/>',
@@ -17,6 +18,7 @@
   const tabs = ['results','works'], months = M.months(data), dialog = $('detail-dialog');
   const state = {month:M.defaultMonth(data),tab:'works',detail:null,filters:{search:'',direction:'',trend:'all'},limit:25,engine:'yandex',cohort:'all',trafficSeries:['total','google']};
   let view = null, summary = null, report = null, positionColumns = null, renderedMonth = null, currentDetail = null, lastOpener = null;
+  let trafficGrouping = 'four-weeks';
   const imageDialog = $('image-dialog');
   const imageBody = imageDialog.querySelector('.image-dialog-body');
   let imageOpener = null;
@@ -27,7 +29,7 @@
     if (M.safeImageHref(href)) {
       return `<button type="button" class="image-resource" data-image-src="${esc(href)}" data-image-preview="${label}" aria-haspopup="dialog">${label}</button>`;
     }
-    if (href.startsWith('evidence/') && /\.xlsx$/i.test(href)) {
+    if (href.startsWith('evidence/') && /\.(xlsx|csv)$/i.test(href)) {
       return `<a href="${esc(href)}" download>${label}</a>`;
     }
     return `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${label}${icon('external')}</a>`;
@@ -115,7 +117,8 @@
       const coverage = summary?.counts[engine];
       const missing = coverage ? coverage.before.total - coverage.before.measured : 0;
       const scopeTitle = missing ? ` title="${number(missing)} без замера на ${trafficDate(summary.before.date)} учтены условно как 101"` : '';
-      const scope = coverage ? `<span class="engine-query-count"${scopeTitle}>${number(coverage.after.total)} запросов</span>` : '';
+      const queryUnit = coverage && {one:'запрос',few:'запроса',many:'запросов'}[pluralRules.select(coverage.after.total)];
+      const scope = coverage ? `<span class="engine-query-count"${scopeTitle}>${number(coverage.after.total)} ${queryUnit}</span>` : '';
       const title = `<h3 class="searcher-name" id="kpi-heading-${engine}">${name}</h3>`;
       const heading = summary ? `<div class="engine-kpi-heading">${title}${scope}</div>` : title;
       return `<section class="engine-kpi-card surface engine-${engine}" aria-labelledby="kpi-heading-${engine}">${heading}<div class="engine-kpi-metrics">${[10,3].map(top=>kpiHTML(engine,top)).join('')}</div></section>`;
@@ -147,20 +150,25 @@
   const trafficDate = date => dateLabel(date).slice(0,5);
   const trafficPeriod = period => `${trafficDate(period.from)}–${trafficDate(period.to)}`;
   const signed = value => `${value>0?'+':value<0?'−':''}${number(Math.abs(value))}`;
-  const visitCount = new Intl.PluralRules('ru-RU');
   function trafficMetric(label, before, after, key, compact = false) {
     const delta = after[key] - before[key];
     const percent = before[key] ? delta / before[key] * 100 : null;
-    const unit = {one:'визит',few:'визита',many:'визитов'}[visitCount.select(Math.abs(delta))];
     const change = percent === null ? 'Нет сопоставимой базы' : signed(percent) + '%';
-    return `<div class="traffic-metric"><h4>${label}</h4><div class="traffic-totals"><span>${number(before[key])}</span>${icon('arrow')}<strong>${number(after[key])}</strong></div><p class="${delta>0?'positive':delta<0?'negative':'neutral'}"><strong class="traffic-delta-number">${change}</strong><span>${compact?'':' · '}${signed(delta)} ${unit}</span></p></div>`;
+    return `<div class="traffic-metric"><h4>${label}</h4><div class="traffic-totals"><span>${number(before[key])}</span>${icon('arrow')}<strong>${number(after[key])}</strong></div><p class="${delta>0?'positive':delta<0?'negative':'neutral'}"><strong class="traffic-delta-number">${change}</strong><span>${compact?'':' · '}${visitsLabel(delta,true)}</span></p></div>`;
   }
-  function trafficWeekText(week) {
-    const split = Number.isInteger(week.google) ? ` · Google ${number(week.google)}` : '';
-    return `${trafficPeriod(week)} · ${number(week.total)} визитов из поиска${split}.`;
+  function visitsLabel(value, withSign = false) {
+    const unit = {one:'визит',few:'визита',many:'визитов'}[pluralRules.select(Math.abs(value))];
+    return `${withSign ? signed(value) : number(value)} ${unit}`;
+  }
+  function trafficPointText(period) {
+    const split = Number.isInteger(period.google) ? ` · Google ${number(period.google)}` : '';
+    return `${trafficPeriod(period)} · ${visitsLabel(period.total)} из поиска${split}`;
   }
   function trafficChart(traffic, split) {
-    const {weeks,forecast} = traffic;
+    const {forecast} = traffic;
+    const canGroup = !split && !forecast && traffic.weeks.length >= 8 && traffic.weeks.length % 4 === 0;
+    const grouped = canGroup && trafficGrouping === 'four-weeks';
+    const weeks = grouped ? M.fourWeekPeriods(traffic.weeks) : traffic.weeks;
     const estimated = forecast ? M.forecastVisits(forecast) : 0;
     const width = 900, height = split ? 300 : 200;
     const pad = split ? {left:48,right:30,top:24,bottom:46} : {left:4,right:4,top:12,bottom:24};
@@ -180,7 +188,10 @@
       return split ? line : `<svg viewBox="${viewBox}" width="100%" height="100%" preserveAspectRatio="none" aria-hidden="true">${area}${line}</svg>`;
     };
     const names = {total:'Весь поиск',google:'Google'};
-    const point = (week,i,value,key,label) => `<circle class="traffic-point point-${key}" cx="${axisX(x(i))}" cy="${axisY(y(value))}" r="${split?5:3}" tabindex="0" role="img" data-traffic-week="${i}" aria-label="${esc(label)} · ${trafficPeriod(week)} · ${number(value)} визитов"><title>${esc(label)} · ${trafficPeriod(week)} · ${number(value)} визитов</title></circle>`;
+    const point = (week,i,value,key,label) => {
+      const title = `${esc(label)} · ${trafficPeriod(week)} · ${visitsLabel(value)}`;
+      return `<circle class="traffic-point point-${key}" cx="${axisX(x(i))}" cy="${axisY(y(value))}" r="${split || grouped ? 5 : 3}" tabindex="0" role="img" data-traffic-point="${esc(trafficPointText(week))}" aria-label="${title}"><title>${title}</title></circle>`;
+    };
     const keys = split ? ['total','google'] : ['total'];
     const lines = keys.map(key => {
       const hidden = split && !state.trafficSeries.includes(key) ? ' hidden' : '';
@@ -194,11 +205,12 @@
     const yLabels = ticks.map(value => `<text class="traffic-axis-label" x="${split?pad.left-10:'100%'}" y="${axisY(y(value))}" dy=".33em" text-anchor="end">${number(value)}</text>`).join('');
     const yAxis = split ? '' : `<svg class="traffic-y-axis" aria-hidden="true">${yLabels}</svg>`;
     const labelStep = split ? 4 : 5;
-    const labeled = periods.map((week,i)=>({week,i})).filter(({i})=>i===0 || i===last || (i%labelStep===0 && last-i>1));
+    const labeled = periods.map((week,i)=>({week,i})).filter(({i})=>grouped || i===0 || i===last || (i%labelStep===0 && last-i>1));
     const labels = labeled.map(({week,i},labelIndex)=>{
       const nearEdge = !split && labeled.length>3 && (labelIndex===1 || labelIndex===labeled.length-2);
       const anchor = i===0 ? 'start' : i===last ? 'end' : 'middle';
-      return `<text class="traffic-axis-label${nearEdge?' traffic-date-near-edge':''}" x="${axisX(x(i))}" y="${axisY(height-(split?12:7))}" text-anchor="${anchor}">${trafficDate(week.from)}</text>`;
+      const date = grouped ? trafficPeriod(week) : trafficDate(week.from);
+      return `<text class="traffic-axis-label${nearEdge?' traffic-date-near-edge':''}" x="${axisX(x(i))}" y="${axisY(height-(split?12:7))}" text-anchor="${anchor}">${date}</text>`;
     }).join('');
     let values = '';
     if (!split) {
@@ -211,14 +223,20 @@
         const below = position < pad.top + 14 || (forecast && i === lastFact && position < height - 42);
         return `<text class="traffic-value-label${projected?' traffic-value-forecast':''}" x="${axisX(x(i))}" y="${axisY(position)}" dx="${dx}" dy="${below?14:-8}" text-anchor="${anchor}" aria-hidden="true">${number(value)}</text>`;
       };
-      values = [...new Set([0,peak,lastFact])].map(i=>valueLabel(i,weeks[i].total)).join('');
+      const indices = grouped ? weeks.map((_,i) => i) : [...new Set([0,peak,lastFact])];
+      values = indices.map(i=>valueLabel(i,weeks[i].total)).join('');
       if (forecast) values += valueLabel(last,estimated,true);
     }
     const legend = split
       ? `<div class="traffic-series-switch" role="group" aria-label="Ряды недельного графика">${keys.map(key=>`<button type="button" data-traffic-series="${key}" aria-pressed="${state.trafficSeries.includes(key)}"><i class="series-key key-${key}" aria-hidden="true"></i>${names[key]}</button>`).join('')}</div>`
       : `<div class="traffic-legend"><span><i class="series-key" aria-hidden="true"></i>Факт</span>${forecast?'<span><i class="series-key key-forecast" aria-hidden="true"></i>Прогноз</span>':''}</div>`;
-    const readout = split ? `<p class="traffic-point-readout" id="traffic-point-readout" aria-live="polite">${esc(trafficWeekText(periods.at(-1)))}</p>` : '';
-    return `<figure class="traffic-weekly-figure"><figcaption>Визиты из поиска по неделям</figcaption>${legend}<div class="traffic-chart-scroll" role="region" tabindex="0" aria-label="Недельный график поискового трафика">${yAxis}<svg class="traffic-weekly-chart"${split?` viewBox="${viewBox}"`:''} role="group" aria-label="Недельные визиты из поиска">${grid}${split?yLabels:''}${lines}${projection}${labels}${values}</svg></div>${readout}</figure>`;
+    const controls = canGroup ? `<div class="traffic-grouping" role="group" aria-label="Период графика">
+      <button type="button" data-traffic-group="four-weeks" aria-pressed="${grouped}">По 4 недели</button>
+      <button type="button" data-traffic-group="week" aria-pressed="${!grouped}">По неделям</button>
+    </div>` : legend;
+    const readout = split || canGroup ? `<p class="traffic-point-readout" id="traffic-point-readout" aria-live="polite">${esc(trafficPointText(weeks.at(-1)))}</p>` : '';
+    const title = grouped ? 'Визиты за четыре недели' : 'Визиты из поиска по неделям';
+    return `<figure class="traffic-weekly-figure"><figcaption>${title}</figcaption>${controls}<div class="traffic-chart-scroll" role="region" tabindex="0" aria-label="${title}">${yAxis}<svg class="traffic-weekly-chart"${split?` viewBox="${viewBox}"`:''} role="group" aria-label="${title}">${grid}${split?yLabels:''}${lines}${projection}${labels}${values}</svg></div>${readout}</figure>`;
   }
   function trafficHTML() {
     const traffic = report.traffic;
@@ -229,7 +247,9 @@
     const main = trafficMetric(baseline?'Сравнение с базовым периодом':'Все поисковые системы',baseline||before,after,'total',!split);
     const second = split ? trafficMetric('Google',before,after,'google') : '';
     const csv = M.safeHref(traffic.csv) ? `<p class="traffic-csv">${linkHTML({url:traffic.csv,label:'Скачать данные о поисковом трафике (CSV)'})}</p>` : '';
-    return `<section class="traffic-card traffic-report${split?'':' traffic-total-only'} surface" aria-labelledby="traffic-heading"><div class="traffic-report-heading"><h3 id="traffic-heading">Поисковый трафик</h3></div><div class="traffic-metric-grid">${main}${second}</div>${trafficChart(traffic,split)}${csv}</section>`;
+    const dates = `${trafficPeriod(baseline || before)} и ${trafficPeriod(after)}`;
+    const source = traffic.sourceLabel ? ` · ${esc(traffic.sourceLabel)}` : '';
+    return `<section class="traffic-card traffic-report${split?'':' traffic-total-only'} surface" aria-labelledby="traffic-heading"><div class="traffic-report-heading"><h3 id="traffic-heading">Поисковый трафик</h3><p>${dates}${source}</p></div><div class="traffic-metric-grid">${main}${second}</div>${trafficChart(traffic,split)}${csv}</section>`;
   }
   function scopeHTML() {
     if(!report.rankings?.cohorts?.length||!view||view.pending)return '';
@@ -242,25 +262,35 @@
     const numeric = Number(value), band = numeric > 0 && numeric <= 3 ? 'top3' : numeric <= 10 && numeric > 0 ? 'top10' : numeric <= 30 && numeric > 0 ? 'top30' : 'other';
     return `<span class="rank-value rank-${band}">${archive ? esc(value) : number(value)}</span>`;
   }
-  function currentRankCell(value, before, conditionalRank) {
-    const change=M.rankDisplayChange(before,value,conditionalRank);
-    const labels={up:`На ${number(change.amount)} позиций выше`,down:`На ${number(change.amount)} позиций ниже`,appeared:'Появился в выдаче',lost:'Вышел за пределы проверки',new:'Новый запрос'};
+  function currentRankCell(value, before, conditionalRank, depth, comparableChange) {
+    const change = comparableChange || M.rankDisplayChange(before,value,conditionalRank);
+    const unit = {one:'позицию',few:'позиции',many:'позиций'}[pluralRules.select(change.amount)];
+    const labels={up:`На ${number(change.amount)} ${unit} выше`,down:`На ${number(change.amount)} ${unit} ниже`,appeared:'Вошёл в проверенный диапазон',lost:'Вышел за пределы проверки',new:'Новый запрос'};
     const badge=change.kind==='up'?`+${number(change.amount)}`:change.kind==='down'?`−${number(change.amount)}`:change.kind==='appeared'?'↑':change.kind==='lost'?'↓':change.kind==='new'?'нов.':'';
     const label = change.conditionalRank ? `${badge} с учётом условной позиции ${number(change.conditionalRank)}` : labels[change.kind];
-    return `<span class="rank-position-trend rank-trend-${change.kind}">${rankCell(value)}${badge?`<span class="rank-delta" title="${esc(label)}" aria-label="${esc(label)}">${badge}</span>`:''}</span>`;
+    return `<span class="rank-position-trend rank-trend-${change.kind}">${rankCell(value,false,depth)}${badge?`<span class="rank-delta" title="${esc(label)}" aria-label="${esc(label)}">${badge}</span>`:''}</span>`;
   }
   function queryTableHTML() {
     if (!report.archive && !view) return '';
     const archive=report.archive,rows=archive?archive.rows:view.rows;
     const directions=[...new Set(rows.map(r=>r.direction).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
-    const roles=isFirstMeasurement()?['start']:['start','before','after'];
+    const roles = isFirstMeasurement() ? ['start'] : ['start','before','after'].filter(role => role !== 'start' || (view?.start && view.start !== view.before));
     positionColumns=Object.fromEntries(M.ENGINES.map(engine=>[engine,archive?archive.dates[engine].map((d,i,dates)=>({...d,key:i,role:i===dates.length-1?'after':i===0?'start':'before'})):
-      roles.map(role=>{const snapshot=report.rankings[role];return {key:role,role,date:snapshot?.date||null,lookup:new Map((snapshot?.rows||[]).map(row=>[row.id,row]))};})]));
+      roles.map(role=>{
+        const snapshot = report.rankings[role] || (role === 'before' ? view.before : null);
+        return {key:role,role,date:snapshot?.date||null,depth:snapshot?.engines?.[engine]?.depth,lookup:new Map((snapshot?.rows||[]).map(row=>[row.id,row]))};
+      })]));
     const counts=Object.fromEntries(M.ENGINES.map(e=>[e,positionColumns[e].length]));
     const heading=engine=>positionColumns[engine].map((column,i)=>`<th id="rank-${engine}-${column.key}" scope="col" class="engine-${engine} period-${column.role} ${i===0?'engine-start':''} ${column.role==='after'?'current':''}"><time datetime="${column.date||''}" aria-label="${dateLabel(column.date)}">${column.date?dateLabel(column.date).replace(/(\d{2}\.\d{2}\.)(\d{4})/,'$1<wbr>$2'):'—'}</time><span class="rank-visibility" data-rank-visibility-engine="${engine}" data-rank-visibility-key="${column.key}"><span class="rank-visibility-range" aria-hidden="true">1–10</span><strong class="rank-visibility-value">—</strong></span></th>`).join('');
     const columns=M.ENGINES.map(engine=>positionColumns[engine].map(()=>`<col class="rank-col engine-${engine}">`).join('')).join('');
     const legend=archive?`<div class="rank-legend" aria-label="Обозначения позиций"><span><i class="rank-key rank-top3" aria-hidden="true"></i>Топ-3</span><span><i class="rank-key rank-top10" aria-hidden="true"></i>4–10</span><span><i class="rank-key rank-top30" aria-hidden="true"></i>11–30</span><span><i class="rank-key rank-other" aria-hidden="true"></i>101</span></div>`:'';
-    return `<section class="queries-card surface"><div class="section-heading"><h2>Позиции запросов</h2></div><div class="table-filters"><div class="filter-field search"><label for="query-search">Найти запрос</label><input id="query-search" type="search" placeholder="Например, наружная реклама Сургут" value="${esc(state.filters.search)}"></div><div class="filter-field direction"><label for="direction-filter">Направление</label><div class="select-wrap"><select id="direction-filter"><option value="">Все направления</option>${directions.map(d=>`<option value="${esc(d)}">${esc(d)}</option>`).join('')}</select>${icon('chevron')}</div></div>${!archive&&view.before&&!view.pending&&report.rankings?.presentation?.comparison!=='previous_month'?`<div class="filter-field trend"><label for="trend-filter">Динамика</label><div class="select-wrap"><select id="trend-filter">${[['all','Все изменения'],['up','Рост'],['down','Снижение'],['same','Без изменений'],['new','Новые запросы']].map(([v,label])=>`<option value="${v}">${label}</option>`).join('')}</select>${icon('chevron')}</div></div>`:''}</div>${legend}<div class="mobile-engine" role="group" aria-label="Поисковик в таблице"><button type="button" data-engine="yandex" aria-pressed="${state.engine==='yandex'}">Яндекс</button><button type="button" data-engine="google" aria-pressed="${state.engine==='google'}">Google</button></div><div class="table-scroll" id="positions-wrap" data-engine="${state.engine}" role="region" tabindex="0" aria-label="Позиции запросов"><table class="positions-table snapshot-positions" style="--rank-columns:${counts.yandex+counts.google};--yandex-columns:${counts.yandex};--google-columns:${counts.google}"><caption class="sr-only">Позиции запросов за ${esc(M.monthLabel(state.month).toLowerCase())}</caption><colgroup><col class="query-col">${columns}</colgroup><thead><tr><th id="query-heading" rowspan="2" scope="col" class="query-heading">Запрос</th><th id="engine-yandex" colspan="${counts.yandex}" scope="colgroup" class="engine-yandex engine-title engine-start">Яндекс</th><th id="engine-google" colspan="${counts.google}" scope="colgroup" class="engine-google engine-title engine-start">Google</th></tr><tr>${M.ENGINES.map(heading).join('')}</tr></thead><tbody id="query-rows"></tbody></table></div><p id="query-empty" class="query-empty" hidden>Запросы не найдены. Измените поиск или фильтры.</p><div class="table-footer"><span id="query-count" role="status" aria-live="polite"></span><button type="button" class="button-secondary" id="show-more">Показать ещё 25</button></div></section>`;
+    const notes = view?.after && view.notes?.length
+      ? `<div class="rank-notes">${view.notes.map(detailParagraphsHTML).join('')}</div>`
+      : '';
+    const trends = [['all','Все изменения'],['up','Рост'],['down','Снижение'],['same','Без изменений'],['new','Новые запросы']];
+    const trendOptions = trends.filter(([trend]) => trend === 'all' || M.filterRows(rows,{trend}).length)
+      .map(([value,label]) => `<option value="${value}">${label}</option>`).join('');
+    return `<section class="queries-card surface"><div class="section-heading"><h2>Позиции запросов</h2></div>${notes}<div class="table-filters"><div class="filter-field search"><label for="query-search">Найти запрос</label><input id="query-search" type="search" placeholder="Например, наружная реклама Сургут" value="${esc(state.filters.search)}"></div><div class="filter-field direction"><label for="direction-filter">Направление</label><div class="select-wrap"><select id="direction-filter"><option value="">Все направления</option>${directions.map(d=>`<option value="${esc(d)}">${esc(d)}</option>`).join('')}</select>${icon('chevron')}</div></div>${!archive&&view.before&&!view.pending&&report.rankings?.presentation?.comparison!=='previous_month'?`<div class="filter-field trend"><label for="trend-filter">Динамика</label><div class="select-wrap"><select id="trend-filter">${trendOptions}</select>${icon('chevron')}</div></div>`:''}</div>${legend}<div class="mobile-engine" role="group" aria-label="Поисковик в таблице"><button type="button" data-engine="yandex" aria-pressed="${state.engine==='yandex'}">Яндекс</button><button type="button" data-engine="google" aria-pressed="${state.engine==='google'}">Google</button></div><div class="table-scroll" id="positions-wrap" data-engine="${state.engine}" role="region" tabindex="0" aria-label="Позиции запросов"><table class="positions-table snapshot-positions" style="--rank-columns:${counts.yandex+counts.google};--yandex-columns:${counts.yandex};--google-columns:${counts.google}"><caption class="sr-only">Позиции запросов за ${esc(M.monthLabel(state.month).toLowerCase())}</caption><colgroup><col class="query-col">${columns}</colgroup><thead><tr><th id="query-heading" rowspan="2" scope="col" class="query-heading">Запрос</th><th id="engine-yandex" colspan="${counts.yandex}" scope="colgroup" class="engine-yandex engine-title engine-start">Яндекс</th><th id="engine-google" colspan="${counts.google}" scope="colgroup" class="engine-google engine-title engine-start">Google</th></tr><tr>${M.ENGINES.map(heading).join('')}</tr></thead><tbody id="query-rows"></tbody></table></div><p id="query-empty" class="query-empty" hidden>Запросы не найдены. Измените поиск или фильтры.</p><div class="table-footer"><span id="query-count" role="status" aria-live="polite"></span><button type="button" class="button-secondary" id="show-more">Показать ещё 25</button></div></section>`;
   }
   function renderQueries() {
     if (!$('query-rows')) return;
@@ -280,14 +310,18 @@
     }
     const presentation = report.rankings?.presentation;
     const conditionalRank = presentation?.kpiSummary === 'current_queries' ? presentation.missingRank : undefined;
-    const initialEngines = isFirstMeasurement() ? view.start.engines : null;
     $('query-rows').innerHTML=visible.map((row,rowIndex)=>`<tr><th id="query-${rowIndex}" scope="row" class="query-name">${esc(row.query)}</th>${M.ENGINES.map(engine=>positionColumns[engine].map((column,i)=>{
       const original=column.lookup?.get(row.id);
       const value=archive?row[engine][column.key]:original?.[engine];
       const beforeColumn=positionColumns[engine].find(c=>c.role==='before');
       const prior=beforeColumn?.lookup?.get(row.id);
       const comparisonRank = beforeColumn?.date ? conditionalRank : undefined;
-      return `<td headers="query-${rowIndex} engine-${engine} rank-${engine}-${column.key}" class="engine-${engine} period-${column.role} ${i===0?'engine-start':''} ${column.role==='after'?'current':''}">${!archive&&column.role==='after'?currentRankCell(value,prior?.[engine],comparisonRank):rankCell(value,!!archive,initialEngines?.[engine]?.depth)}</td>`;
+      const depth = presentation ? null : column.depth;
+      const change = !archive && view.start === view.before ? row[engine].change : null;
+      const cell = !archive && column.role === 'after'
+        ? currentRankCell(value,prior?.[engine],comparisonRank,depth,change)
+        : rankCell(value,!!archive,depth);
+      return `<td headers="query-${rowIndex} engine-${engine} rank-${engine}-${column.key}" class="engine-${engine} period-${column.role} ${i===0?'engine-start':''} ${column.role==='after'?'current':''}">${cell}</td>`;
     }).join('')).join('')}</tr>`).join('');
     $('positions-wrap').hidden=filtered.length===0;$('query-empty').hidden=filtered.length!==0;
     $('query-count').textContent=`Показано: ${visible.length} из ${filtered.length}`;$('show-more').hidden=state.limit>=filtered.length;
@@ -295,11 +329,14 @@
   function resultsHTML() {
     view=M.rankingsView(report.rankings,{cohort:state.cohort});
     summary=M.rankingsSummary(report.rankings,{cohort:state.cohort});
+    if (!summary && view?.start && view.start === view.before && view.after && view.metaMatch) {
+      summary = {before:view.start,after:view.after,counts:view.snapshotCounts};
+    }
     let intro=report.intro.map(detailParagraphsHTML).join('');
     if(report.conclusions.length)intro+=report.conclusions.map(detailParagraphsHTML).join('');
     const heading=`<div class="results-heading"><h2>Результаты за ${M.monthLabel(state.month).toLowerCase()}</h2>${intro?`<div class="results-intro">${intro}</div>`:''}</div>`;
     if (report.archive || (view && !view.pending)) {
-      return heading + trafficHTML() + scopeHTML() + engineKpisHTML() + (summary ? '' : rankCharts()) + queryTableHTML();
+      return heading + scopeHTML() + engineKpisHTML() + (summary ? '' : rankCharts()) + trafficHTML() + queryTableHTML();
     }
     return heading + trafficHTML() + (isFirstMeasurement() ? engineKpisHTML() : '') + (view ? queryTableHTML() : pendingHTML('results'));
   }
@@ -396,6 +433,13 @@
       document.querySelector('[data-rank-scope="'+state.cohort+'"]').focus({preventScroll:true});
       $('announcement').textContent='Выборка: '+view.scope.label;return;
     }
+    const grouping = event.target.closest('button[data-traffic-group]');
+    if (grouping) {
+      trafficGrouping = grouping.dataset.trafficGroup;
+      grouping.closest('figure').outerHTML = trafficChart(report.traffic,false);
+      document.querySelector('[data-traffic-group][aria-pressed="true"]').focus({preventScroll:true});
+      return;
+    }
     const series=event.target.closest('button[data-traffic-series]');
     if(series){
       const key=series.dataset.trafficSeries,index=state.trafficSeries.indexOf(key);
@@ -419,16 +463,13 @@
     if(chart)chart.scrollLeft=chart.scrollWidth;
   }
   function showTrafficPoint(event){
-    const point=event.target.closest?.('[data-traffic-week]');
+    const point=event.target.closest?.('[data-traffic-point]');
     const readout=$('traffic-point-readout');
-    if (point && readout) {
-      const index = Number(point.dataset.trafficWeek);
-      const week = report.traffic.weeks[index];
-      if (week) readout.textContent = trafficWeekText(week);
-    }
+    if (point && readout) readout.textContent = point.dataset.trafficPoint;
   }
   document.addEventListener('pointerover',showTrafficPoint);
   document.addEventListener('focusin',showTrafficPoint);
+  document.addEventListener('click',showTrafficPoint);
   $('close-detail').addEventListener('click',() => navigate({detail:null}));
   dialog.addEventListener('cancel',event => { event.preventDefault(); navigate({detail:null}); });
   function closeOnBackdrop(modal, close) {

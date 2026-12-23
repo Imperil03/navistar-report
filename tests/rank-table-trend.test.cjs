@@ -2,6 +2,25 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const M=require('../src/model.js');
 
+test('The first comparison uses the original measurement and accounts for deeper checks',()=>{
+  const snapshot = (date,depth,positions) => ({
+    date,region:'Сургут',device:'Смартфоны',sourceKey:'topvisor:test',
+    engines:Object.fromEntries(M.ENGINES.map(engine=>[engine,{
+      provider:'topvisor',mode:'live',depth,rankBasis:'organic',region:'Сургут',device:2,language:'ru'
+    }])),
+    rows:positions.map((value,i)=>({id:String(i),query:'Запрос '+i,yandex:value,google:value}))
+  });
+  const start = snapshot('2026-12-06',10,[null,null,8]);
+  const after = snapshot('2026-12-23',30,[15,3,2]);
+  const view = M.rankingsView({start,after,pending:false});
+  assert.equal(view.before,start);
+  assert.deepEqual(view.stats.yandex.top10,{before:1,after:2});
+  assert.equal(view.rows[0].yandex.after,15);
+  assert.equal(view.rows[0].yandex.change.kind,'outside');
+  assert.equal(view.rows[1].yandex.change.kind,'appeared');
+  assert.deepEqual(view.rows[2].yandex.change,{kind:'up',amount:6});
+});
+
 test('Table movement uses signed arithmetic between actual positions independently of rank buckets',()=>{
   assert.deepEqual(M.rankDisplayChange(22,17),{kind:'up',amount:5});
   assert.deepEqual(M.rankDisplayChange(16,17),{kind:'down',amount:1});

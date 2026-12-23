@@ -26,6 +26,18 @@
       !Number.isNaN(Date.parse(value)) && new Date(value + 'T12:00:00Z').toISOString().slice(0,10) === value;
   }
   const forecastVisits = forecast => forecast.observed + forecast.days.reduce((sum, day) => sum + day.visits, 0);
+  function fourWeekPeriods(weeks) {
+    const periods = [];
+    for (let i = 0; i + 4 <= weeks.length; i += 4) {
+      const group = weeks.slice(i,i + 4);
+      periods.push({
+        from:group[0].from,
+        to:group[3].to,
+        total:group.reduce((total,week) => total + week.total,0)
+      });
+    }
+    return periods;
+  }
   function rankChange(before, after, comparable, isNew = false) {
     if (!comparable || after === undefined) return {kind:'no_data', amount:null};
     if (isNew || before === undefined) return {kind:'new', amount:null};
@@ -143,7 +155,7 @@
       return {start,before,after:null,reference:rankings.reference || null,presentation:rankings.presentation || null,history,scope,rows,snapshotCounts:snapshotCounts(rows),stats:null,metaMatch:true,pending:true,notes:rankings.notes||[]};
     }
     if (!rankings?.after) return null;
-    const {start, after} = rankings, before = monthlyComparison ? rankings.before : rankings.reference || rankings.before;
+    const {start, after} = rankings, before = monthlyComparison ? rankings.before : rankings.reference || rankings.before || start;
     const comparisons = Object.fromEntries(ENGINES.map(e => [e,comparisonSettings(before,after,e)]));
     const matches = Object.fromEntries(ENGINES.map(e => [e,comparisons[e].comparable]));
     const beforeMap = new Map((before?.rows || []).map(r => [r.id, r]));
@@ -378,5 +390,5 @@
     }
     return errors;
   }
-  return {ENGINES, months, monthLabel, getReport, defaultMonth, safeHref, safeImageHref, validDate, forecastVisits, normalize, displayRank, rankDisplayChange, rankVisibility, rankChange, comparisonSettings, rankingsView, rankingsSummary, filterRows, validateData};
+  return {ENGINES, months, monthLabel, getReport, defaultMonth, safeHref, safeImageHref, validDate, forecastVisits, fourWeekPeriods, normalize, displayRank, rankDisplayChange, rankVisibility, rankChange, comparisonSettings, rankingsView, rankingsSummary, filterRows, validateData};
 });
