@@ -1571,8 +1571,8 @@
           "type": "comparison",
           "label": "Главная страница до и после",
           "fullPage": true,
-          "beforeImage": "evidence/2026-12/navistar-homepage-before.jpg",
-          "beforeAlt": "Полный скриншот главной страницы «Навистара» до обновления",
+          "beforeImage": "evidence/2026-12/navistar-homepage-original.jpg",
+          "beforeAlt": "Полный снимок исходной главной страницы «Навистара» с заголовком «Территория эффективной рекламы»",
           "afterImage": "evidence/2026-12/navistar-homepage-after.jpg",
           "afterAlt": "Полный скриншот главной страницы «Навистара» после обновления"
         },
