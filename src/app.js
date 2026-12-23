@@ -16,7 +16,8 @@
     chart:'<path d="M4 3v17h17M9 15v-4m5 4V6m5 9V9"/>', up:'<path d="M12 20V4m-6 6 6-6 6 6"/>', down:'<path d="M12 4v16m-6-6 6 6 6-6"/>'
   }[name] || ''}</svg>`;
   const tabs = ['results','works'], months = M.months(data), dialog = $('detail-dialog');
-  const state = {month:M.defaultMonth(data),tab:'works',detail:null,filters:{search:'',direction:'',trend:'all'},limit:25,engine:'yandex',cohort:'all',trafficSeries:['total','google']};
+  const defaultTab = 'results';
+  const state = {month:M.defaultMonth(data),tab:defaultTab,detail:null,filters:{search:'',direction:'',trend:'all'},limit:25,engine:'yandex',cohort:'all',trafficSeries:['total','google']};
   let view = null, summary = null, report = null, positionColumns = null, renderedMonth = null, currentDetail = null, lastOpener = null;
   let trafficGrouping = 'four-weeks';
   const imageDialog = $('image-dialog');
@@ -36,7 +37,9 @@
   }
   function readRoute() {
     const url = new URL(location.href), month = url.searchParams.get('month'), tab = url.hash.slice(1);
-    return {month:months.includes(month) ? month : M.defaultMonth(data), tab:tabs.includes(tab) ? tab : 'works', detail:url.searchParams.get('work')};
+    const detail = url.searchParams.get('work');
+    const fallbackTab = detail ? 'works' : defaultTab;
+    return {month:months.includes(month) ? month : M.defaultMonth(data), tab:tabs.includes(tab) ? tab : fallbackTab, detail};
   }
   function routeURL() {
     const url = new URL(location.href);
